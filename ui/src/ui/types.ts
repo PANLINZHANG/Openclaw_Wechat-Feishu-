@@ -130,6 +130,23 @@ export type TelegramStatus = {
   lastProbeAt?: number | null;
 };
 
+export type FeishuProbe = {
+  ok: boolean;
+  appId?: string | null;
+  botName?: string | null;
+  botOpenId?: string | null;
+  error?: string | null;
+};
+
+export type FeishuStatus = {
+  configured: boolean;
+  running: boolean;
+  connected?: boolean | null;
+  lastError?: string | null;
+  probe?: FeishuProbe | null;
+  lastProbeAt?: number | null;
+};
+
 export type DiscordBot = {
   id?: string | null;
   username?: string | null;

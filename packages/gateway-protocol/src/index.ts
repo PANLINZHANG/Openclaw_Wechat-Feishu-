@@ -62,6 +62,10 @@ import {
   ChannelsStopParamsSchema,
   type ChannelsLogoutParams,
   ChannelsLogoutParamsSchema,
+  type ChannelsConfigureParams,
+  ChannelsConfigureParamsSchema,
+  type ChannelsConfigureResult,
+  ChannelsConfigureResultSchema,
   type TalkEvent,
   TalkEventSchema,
   type TalkCatalogParams,
@@ -758,6 +762,9 @@ export const validateChannelsStopParams = lazyCompile<ChannelsStopParams>(Channe
 export const validateChannelsLogoutParams = lazyCompile<ChannelsLogoutParams>(
   ChannelsLogoutParamsSchema,
 );
+export const validateChannelsConfigureParams = lazyCompile<ChannelsConfigureParams>(
+  ChannelsConfigureParamsSchema,
+);
 export const validateModelsListParams = lazyCompile<ModelsListParams>(ModelsListParamsSchema);
 export const validateSkillsStatusParams = lazyCompile<SkillsStatusParams>(SkillsStatusParamsSchema);
 export const validateToolsCatalogParams = lazyCompile<ToolsCatalogParams>(ToolsCatalogParamsSchema);
@@ -1077,6 +1084,8 @@ export {
   ChannelsStartParamsSchema,
   ChannelsStopParamsSchema,
   ChannelsLogoutParamsSchema,
+  ChannelsConfigureParamsSchema,
+  ChannelsConfigureResultSchema,
   WebLoginStartParamsSchema,
   WebLoginWaitParamsSchema,
   AgentSummarySchema,
@@ -1232,6 +1241,8 @@ export type {
   ChannelsStartParams,
   ChannelsStopParams,
   ChannelsLogoutParams,
+  ChannelsConfigureParams,
+  ChannelsConfigureResult,
   WebLoginStartParams,
   WebLoginWaitParams,
   AgentSummary,

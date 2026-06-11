@@ -13,13 +13,16 @@ import type {
   NostrStatus,
   SignalStatus,
   SlackStatus,
+  FeishuStatus,
   TelegramStatus,
   WhatsAppStatus,
 } from "../types.ts";
 import { renderChannelConfigSection } from "./channels.config.ts";
 import { renderDiscordCard } from "./channels.discord.ts";
+import { renderFeishuCard } from "./channels.feishu.ts";
 import { renderGoogleChatCard } from "./channels.googlechat.ts";
 import { renderIMessageCard } from "./channels.imessage.ts";
+import { renderChannelsManager } from "./channels.manager.ts";
 import { renderNostrCard } from "./channels.nostr.ts";
 import {
   channelEnabled,
@@ -31,6 +34,8 @@ import { renderSignalCard } from "./channels.signal.ts";
 import { renderSlackCard } from "./channels.slack.ts";
 import { renderTelegramCard } from "./channels.telegram.ts";
 import type { ChannelKey, ChannelsChannelData, ChannelsProps } from "./channels.types.ts";
+import { WEIXIN_CHANNEL_ID } from "./channels.weixin.setup.ts";
+import { renderWeixinCard } from "./channels.weixin.ts";
 import { renderWhatsAppCard } from "./channels.whatsapp.ts";
 
 export function renderChannels(props: ChannelsProps) {
@@ -38,6 +43,7 @@ export function renderChannels(props: ChannelsProps) {
   const whatsapp = (channels?.whatsapp ?? undefined) as WhatsAppStatus | undefined;
   const telegram = (channels?.telegram ?? undefined) as TelegramStatus | undefined;
   const discord = (channels?.discord ?? null) as DiscordStatus | null;
+  const feishu = (channels?.feishu ?? undefined) as FeishuStatus | undefined;
   const googlechat = (channels?.googlechat ?? null) as GoogleChatStatus | null;
   const slack = (channels?.slack ?? null) as SlackStatus | null;
   const signal = (channels?.signal ?? null) as SignalStatus | null;
@@ -60,12 +66,14 @@ export function renderChannels(props: ChannelsProps) {
   const partialWarnings = props.snapshot?.warnings?.filter((warning) => warning.trim()) ?? [];
 
   return html`
+    ${renderChannelsManager(props)}
     <section class="grid grid-cols-2">
       ${orderedChannels.map((channel) =>
         renderChannel(channel.key, props, {
           whatsapp,
           telegram,
           discord,
+          feishu,
           googlechat,
           slack,
           signal,
@@ -142,6 +150,19 @@ function renderChannel(key: ChannelKey, props: ChannelsProps, data: ChannelsChan
       return renderDiscordCard({
         props,
         discord: data.discord,
+        accountCountLabel,
+      });
+    case "feishu":
+      return renderFeishuCard({
+        props,
+        feishu: data.feishu,
+        feishuAccounts: data.channelAccounts?.feishu ?? [],
+        accountCountLabel,
+      });
+    case WEIXIN_CHANNEL_ID:
+      return renderWeixinCard({
+        props,
+        weixinAccounts: data.channelAccounts?.[WEIXIN_CHANNEL_ID] ?? [],
         accountCountLabel,
       });
     case "googlechat":

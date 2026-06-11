@@ -15,4 +15,10 @@ export type ChannelsState = {
   whatsappLoginQrDataUrl: string | null;
   whatsappLoginConnected: boolean | null;
   whatsappBusy: boolean;
+  weixinLoginMessage: string | null;
+  weixinLoginQrDataUrl: string | null;
+  weixinLoginQrLink: string | null;
+  weixinLoginConnected: boolean | null;
+  weixinLoginSessionKey: string | null;
+  weixinBusy: boolean;
 };

@@ -11,14 +11,15 @@ import {
 describe("TAB_GROUPS", () => {
   it("collapses detailed settings slices into one sidebar entry", () => {
     const settings = TAB_GROUPS.find((group) => group.label === "settings");
-    expect(settings?.tabs).toEqual(["config"]);
+    expect(settings?.tabs).toEqual(["config", "modelSetup"]);
     expect(SETTINGS_TABS.every((tab) => isSettingsTab(tab))).toBe(true);
   });
 
-  it("keeps channel management out of the primary control sidebar", () => {
+  it("exposes channel management in the primary control sidebar", () => {
     const control = TAB_GROUPS.find((group) => group.label === "control");
     expect(control?.tabs).toEqual([
       "overview",
+      "channels",
       "activity",
       "workboard",
       "instances",
@@ -26,7 +27,7 @@ describe("TAB_GROUPS", () => {
       "usage",
       "cron",
     ]);
-    expect(SETTINGS_TABS).toContain("channels");
+    expect(SETTINGS_TABS).not.toContain("channels");
   });
 
   it("keeps the settings group active for nested settings routes", () => {
@@ -36,7 +37,7 @@ describe("TAB_GROUPS", () => {
     }
 
     expect(isTabInGroup(settings, "appearance")).toBe(true);
-    expect(isTabInGroup(settings, "channels")).toBe(true);
+    expect(isTabInGroup(settings, "channels")).toBe(false);
     expect(isTabInGroup(settings, "debug")).toBe(true);
     expect(isTabInGroup(settings, "chat")).toBe(false);
   });
@@ -47,6 +48,7 @@ describe("TAB_GROUPS", () => {
     expect(tabFromPath("/automation")).toBe("automation");
     expect(tabFromPath("/infrastructure")).toBe("infrastructure");
     expect(tabFromPath("/ai-agents")).toBe("aiAgents");
+    expect(tabFromPath("/model-setup")).toBe("modelSetup");
     expect(tabFromPath("/config")).toBe("config");
     expect(tabFromPath("/channels")).toBe("channels");
   });

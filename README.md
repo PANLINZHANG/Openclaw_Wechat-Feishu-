@@ -1,5 +1,8 @@
 # 🦞 OpenClaw — Personal AI Assistant
 
+> **WeChat + Feishu Control UI fork:** This tree includes Control UI channel management for **Feishu/Lark** and **WeChat (`openclaw-weixin`)**.  
+> 📖 **Full fork documentation (English):** [README-WECHAT-FEISHU.md](README-WECHAT-FEISHU.md) · **Remote:** [github.com/PANLINZHANG/Openclaw_Wechat-Feishu-](https://github.com/PANLINZHANG/Openclaw_Wechat-Feishu-)
+
 <p align="center">
     <picture>
         <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/openclaw/openclaw/main/docs/assets/openclaw-logo-text-dark.svg">

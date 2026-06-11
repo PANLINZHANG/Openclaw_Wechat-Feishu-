@@ -49,6 +49,7 @@ describe("iconForTab", () => {
       mcp: "wrench",
       infrastructure: "globe",
       aiAgents: "brain",
+      modelSetup: "spark",
       debug: "bug",
       logs: "scrollText",
     });
@@ -85,6 +86,7 @@ describe("titleForTab", () => {
       mcp: "MCP",
       infrastructure: "Infrastructure",
       aiAgents: "AI & Agents",
+      modelSetup: "Model Setup",
       debug: "Debug",
       logs: "Logs",
     });
@@ -98,7 +100,7 @@ describe("subtitleForTab", () => {
       overview: "Status, entry points, health.",
       activity: "Browser-local tool activity summaries.",
       workboard: "Agent work queue and session handoff.",
-      channels: "Channels and settings.",
+      channels: "Manage channels, credentials, and status.",
       instances: "Connected clients and nodes.",
       sessions: "Active sessions and defaults.",
       usage: "API usage and costs.",
@@ -115,6 +117,7 @@ describe("subtitleForTab", () => {
       mcp: "MCP servers, auth, tools, and diagnostics.",
       infrastructure: "Gateway, web, browser, and media settings.",
       aiAgents: "Agents, models, skills, tools, memory, session.",
+      modelSetup: "Add and manage OpenAI-compatible custom models.",
       debug: "Snapshots, events, RPC.",
       logs: "Live gateway logs.",
     });
@@ -236,16 +239,16 @@ describe("TAB_GROUPS", () => {
 
   it("keeps detailed settings slices routed but out of the root sidebar", () => {
     const settings = TAB_GROUPS.find((group) => group.label === "settings");
-    expect(settings?.tabs).toEqual(["config"]);
+    expect(settings?.tabs).toEqual(["config", "modelSetup"]);
     expect(SETTINGS_TABS).toEqual([
       "config",
-      "channels",
       "communications",
       "appearance",
       "automation",
       "mcp",
       "infrastructure",
       "aiAgents",
+      "modelSetup",
       "debug",
       "logs",
     ]);

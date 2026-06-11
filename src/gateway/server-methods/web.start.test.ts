@@ -182,6 +182,57 @@ describe("webHandlers web.login.start", () => {
   });
 });
 
+describe("webHandlers web.login.start channel selection", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("selects the requested channel when it exposes gateway QR login hooks", async () => {
+    const loginWithQrStart = vi.fn().mockResolvedValue({
+      qrDataUrl: "https://liteapp.weixin.qq.com/qrcode/example",
+      message: "scan qr",
+      sessionKey: "session-123",
+    });
+    mocks.listChannelPlugins.mockReturnValue([
+      {
+        id: "whatsapp",
+        gatewayMethods: ["web.login.start"],
+        gateway: { loginWithQrStart: vi.fn() },
+      },
+      {
+        id: "openclaw-weixin",
+        gateway: { loginWithQrStart },
+      },
+    ]);
+    const respond = vi.fn();
+
+    await webHandlers["web.login.start"](
+      createOptions(
+        { channel: "openclaw-weixin", force: true },
+        {
+          respond,
+        },
+      ),
+    );
+
+    expect(loginWithQrStart).toHaveBeenCalledWith({
+      accountId: undefined,
+      force: true,
+      timeoutMs: undefined,
+      verbose: false,
+    });
+    expect(respond).toHaveBeenCalledWith(
+      true,
+      {
+        qrDataUrl: "https://liteapp.weixin.qq.com/qrcode/example",
+        message: "scan qr",
+        sessionKey: "session-123",
+      },
+      undefined,
+    );
+  });
+});
+
 describe("webHandlers web.login.wait", () => {
   beforeEach(() => {
     vi.clearAllMocks();

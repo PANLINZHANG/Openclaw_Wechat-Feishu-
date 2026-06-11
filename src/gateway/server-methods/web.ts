@@ -14,14 +14,26 @@ import { assertValidParams } from "./validation.js";
 
 const WEB_LOGIN_METHODS = new Set(["web.login.start", "web.login.wait"]);
 
+function pluginSupportsWebLogin(provider: ReturnType<typeof listChannelPlugins>[number]): boolean {
+  const advertised = [
+    ...(provider.gatewayMethods ?? []),
+    ...(provider.gatewayMethodDescriptors ?? []).map((descriptor) => descriptor.name),
+  ];
+  if (advertised.some((method) => WEB_LOGIN_METHODS.has(method))) {
+    return true;
+  }
+  return Boolean(provider.gateway?.loginWithQrStart || provider.gateway?.loginWithQrWait);
+}
+
 /** Resolves the channel plugin that currently owns web QR-login methods. */
-const resolveWebLoginProvider = () =>
-  listChannelPlugins().find((plugin) =>
-    [
-      ...(plugin.gatewayMethods ?? []),
-      ...(plugin.gatewayMethodDescriptors ?? []).map((descriptor) => descriptor.name),
-    ].some((method) => WEB_LOGIN_METHODS.has(method)),
-  ) ?? null;
+const resolveWebLoginProvider = (channelId?: string) => {
+  const plugins = listChannelPlugins();
+  if (channelId) {
+    const plugin = plugins.find((entry) => entry.id === channelId);
+    return plugin && pluginSupportsWebLogin(plugin) ? plugin : null;
+  }
+  return plugins.find((plugin) => pluginSupportsWebLogin(plugin)) ?? null;
+};
 
 type WebLoginProvider = NonNullable<ReturnType<typeof resolveWebLoginProvider>>;
 type WebLoginGateway = NonNullable<WebLoginProvider["gateway"]>;
@@ -30,6 +42,12 @@ type WebLoginGatewayMethod = "loginWithQrStart" | "loginWithQrWait";
 function resolveAccountId(params: unknown): string | undefined {
   return typeof (params as { accountId?: unknown }).accountId === "string"
     ? (params as { accountId?: string }).accountId
+    : undefined;
+}
+
+function resolveChannelId(params: unknown): string | undefined {
+  return typeof (params as { channel?: unknown }).channel === "string"
+    ? (params as { channel?: string }).channel
     : undefined;
 }
 
@@ -64,7 +82,8 @@ function resolveWebLoginRequest<TMethod extends WebLoginGatewayMethod>(params: {
   run: NonNullable<WebLoginGateway[TMethod]>;
 } | null {
   const accountId = resolveAccountId(params.rawParams);
-  const provider = resolveWebLoginProvider();
+  const channelId = resolveChannelId(params.rawParams);
+  const provider = resolveWebLoginProvider(channelId);
   if (!provider) {
     respondProviderUnavailable(params.respond);
     return null;

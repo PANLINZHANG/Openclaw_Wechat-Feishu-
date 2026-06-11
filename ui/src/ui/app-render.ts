@@ -118,6 +118,15 @@ import {
   updateExecApprovalsFormValue,
 } from "./controllers/exec-approvals.ts";
 import { loadLogs } from "./controllers/logs.ts";
+import {
+  createCustomModelEntryId,
+  createEmptyCustomModelEntry,
+  hydrateModelSetupDraft,
+  readPrimaryModelFromConfig,
+  saveModelSetup,
+  type CustomModelEntry,
+} from "./controllers/model-setup.ts";
+import { loadModels } from "./controllers/models.ts";
 import { loadNodes } from "./controllers/nodes.ts";
 import { loadPresence } from "./controllers/presence.ts";
 import {
@@ -207,6 +216,7 @@ import { renderExecApprovalPrompt } from "./views/exec-approval.ts";
 import { renderGatewayUrlConfirmation } from "./views/gateway-url-confirmation.ts";
 import { renderLoginGate } from "./views/login-gate.ts";
 import { renderMcp } from "./views/mcp.ts";
+import { renderModelSetup } from "./views/model-setup.ts";
 import { renderOverview } from "./views/overview.ts";
 
 let pendingUpdate: (() => void) | undefined;
@@ -1897,6 +1907,11 @@ export function renderApp(state: AppViewState) {
             whatsappQrDataUrl: state.whatsappLoginQrDataUrl,
             whatsappConnected: state.whatsappLoginConnected,
             whatsappBusy: state.whatsappBusy,
+            weixinMessage: state.weixinLoginMessage,
+            weixinQrDataUrl: state.weixinLoginQrDataUrl,
+            weixinQrLink: state.weixinLoginQrLink,
+            weixinConnected: state.weixinLoginConnected,
+            weixinBusy: state.weixinBusy,
             configSchema: state.configSchema,
             configSchemaLoading: state.configSchemaLoading,
             configForm: state.configForm,
@@ -1909,6 +1924,9 @@ export function renderApp(state: AppViewState) {
             onWhatsAppStart: (force) => void state.handleWhatsAppStart(force),
             onWhatsAppWait: () => void state.handleWhatsAppWait(),
             onWhatsAppLogout: () => void state.handleWhatsAppLogout(),
+            onWeixinStart: (force) => void state.handleWeixinStart(force),
+            onWeixinWait: () => void state.handleWeixinWait(),
+            onWeixinResume: () => void state.handleWeixinResume(),
             onConfigPatch: (path, value) => updateConfigFormValue(state, path, value),
             onConfigSave: () => void state.handleChannelConfigSave(),
             onConfigReload: () => void state.handleChannelConfigReload(),
@@ -1920,6 +1938,17 @@ export function renderApp(state: AppViewState) {
             onNostrProfileSave: () => void state.handleNostrProfileSave(),
             onNostrProfileImport: () => void state.handleNostrProfileImport(),
             onNostrProfileToggleAdvanced: () => state.handleNostrProfileToggleAdvanced(),
+            channelActionBusy: state.channelActionBusy,
+            channelActionMessage: state.channelActionMessage,
+            feishuAppIdDraft: state.feishuAppIdDraft,
+            feishuAppSecretDraft: state.feishuAppSecretDraft,
+            onChannelSetEnabled: (channelId, enabled) =>
+              void state.handleChannelSetEnabled(channelId, enabled),
+            onChannelRemove: (channelId) => void state.handleChannelRemove(channelId),
+            onFeishuAppIdChange: (value) => state.handleFeishuAppIdChange(value),
+            onFeishuAppSecretChange: (value) => state.handleFeishuAppSecretChange(value),
+            onFeishuSaveCredentials: () => void state.handleFeishuSaveCredentials(),
+            onFeishuClearCredentials: () => void state.handleFeishuClearCredentials(),
           }),
         );
       case "communications":
@@ -3298,6 +3327,72 @@ export function renderApp(state: AppViewState) {
                 onClawHubInstall: (slug) => void installFromClawHub(state, slug),
               }),
             )
+          : nothing}
+        ${state.tab === "modelSetup"
+          ? renderModelSetup({
+              connected: state.connected,
+              loading: state.configLoading,
+              saving: state.configApplying,
+              entries: state.modelSetupEntries,
+              defaultEntryId: state.modelSetupDefaultEntryId,
+              primaryModel: readPrimaryModelFromConfig(
+                state.configForm ?? state.configFormOriginal,
+              ),
+              error: state.lastError,
+              success: state.modelSetupSuccess,
+              onEntryChange: (id, field, value) => {
+                state.modelSetupSuccess = null;
+                state.modelSetupEntries = state.modelSetupEntries.map((entry) =>
+                  entry.id === id ? { ...entry, [field]: value } : entry,
+                );
+              },
+              onSetDefault: (id) => {
+                state.modelSetupSuccess = null;
+                state.modelSetupDefaultEntryId = id;
+              },
+              onAdd: () => {
+                state.modelSetupSuccess = null;
+                const existingIds = new Set(state.modelSetupEntries.map((entry) => entry.id));
+                const id = createCustomModelEntryId("", existingIds);
+                const next: CustomModelEntry = createEmptyCustomModelEntry(id);
+                state.modelSetupEntries = [...state.modelSetupEntries, next];
+                if (!state.modelSetupDefaultEntryId) {
+                  state.modelSetupDefaultEntryId = id;
+                }
+              },
+              onRemove: (id) => {
+                state.modelSetupSuccess = null;
+                state.modelSetupEntries = state.modelSetupEntries.filter(
+                  (entry) => entry.id !== id,
+                );
+                if (state.modelSetupDefaultEntryId === id) {
+                  state.modelSetupDefaultEntryId = state.modelSetupEntries[0]?.id ?? "";
+                }
+              },
+              onSave: () => {
+                void (async () => {
+                  state.modelSetupSuccess = null;
+                  const ok = await saveModelSetup(state, state.modelSetupEntries, {
+                    defaultEntryId: state.modelSetupDefaultEntryId,
+                  });
+                  if (ok) {
+                    hydrateModelSetupDraft(state, state.configForm ?? state.configFormOriginal);
+                    if (state.client) {
+                      state.chatModelCatalog = await loadModels(state.client);
+                    }
+                    state.modelSetupSuccess = t("modelSetup.saved");
+                    state.lastError = null;
+                  }
+                })();
+              },
+              onReload: () => {
+                void (async () => {
+                  state.modelSetupSuccess = null;
+                  await loadConfig(state);
+                  hydrateModelSetupDraft(state, state.configForm ?? state.configFormOriginal);
+                })();
+              },
+            })
           : nothing}
         ${state.tab === "skillWorkshop"
           ? renderLazyView(lazySkillWorkshop, (m) => {

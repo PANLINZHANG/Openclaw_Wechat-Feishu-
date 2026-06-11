@@ -161,6 +161,8 @@ export type ChannelsStatusResult = SchemaType<"ChannelsStatusResult">;
 export type ChannelsStartParams = SchemaType<"ChannelsStartParams">;
 export type ChannelsStopParams = SchemaType<"ChannelsStopParams">;
 export type ChannelsLogoutParams = SchemaType<"ChannelsLogoutParams">;
+export type ChannelsConfigureParams = SchemaType<"ChannelsConfigureParams">;
+export type ChannelsConfigureResult = SchemaType<"ChannelsConfigureResult">;
 export type WebLoginStartParams = SchemaType<"WebLoginStartParams">;
 export type WebLoginWaitParams = SchemaType<"WebLoginWaitParams">;
 

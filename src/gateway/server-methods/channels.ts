@@ -4,11 +4,13 @@ import {
   ErrorCodes,
   errorShape,
   formatValidationErrors,
+  validateChannelsConfigureParams,
   validateChannelsStartParams,
   validateChannelsStopParams,
   validateChannelsLogoutParams,
   validateChannelsStatusParams,
 } from "../../../packages/gateway-protocol/src/index.js";
+import { applyChannelConfigure } from "../../channels/channel-configure.js";
 import { buildChannelUiCatalog } from "../../channels/plugins/catalog.js";
 import { resolveChannelDefaultAccountId } from "../../channels/plugins/helpers.js";
 import {
@@ -20,8 +22,13 @@ import {
 import { buildChannelAccountSnapshot } from "../../channels/plugins/status.js";
 import type { ChannelPlugin } from "../../channels/plugins/types.plugin.js";
 import type { ChannelAccountSnapshot } from "../../channels/plugins/types.public.js";
-import { readConfigFileSnapshot } from "../../config/config.js";
+import {
+  readConfigFileSnapshot,
+  readConfigFileSnapshotForWrite,
+  resolveConfigSnapshotHash,
+} from "../../config/config.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
+import { validateConfigObjectWithPlugins } from "../../config/validation.js";
 import { getChannelActivity } from "../../infra/channel-activity.js";
 import { DEFAULT_ACCOUNT_ID } from "../../routing/session-key.js";
 import { defaultRuntime } from "../../runtime.js";
@@ -34,6 +41,8 @@ import {
 import { resolveGatewayPluginConfig } from "../runtime-plugin-config.js";
 import type { ChannelRuntimeSnapshot } from "../server-channel-runtime.types.js";
 import { formatForLog } from "../ws-log.js";
+import { resolveBaseHashParam } from "./base-hash.js";
+import { commitGatewayConfigWrite } from "./config-write-flow.js";
 import type { GatewayRequestContext, GatewayRequestHandlers, RespondFn } from "./types.js";
 import { assertValidParams, type Validator } from "./validation.js";
 
@@ -666,6 +675,107 @@ export const channelsHandlers: GatewayRequestHandlers = {
           plugin,
         }),
     });
+  },
+  "channels.configure": async ({ params, respond, context }) => {
+    if (
+      !assertValidParams(params, validateChannelsConfigureParams, "channels.configure", respond)
+    ) {
+      return;
+    }
+    const parsed = params as {
+      channel: string;
+      action: Parameters<typeof applyChannelConfigure>[1]["action"];
+      baseHash: string;
+      enabled?: boolean;
+      appId?: string;
+      appSecret?: string;
+      disablePlugin?: boolean;
+    };
+    const channelId =
+      typeof parsed.channel === "string" ? normalizeChannelId(parsed.channel) : null;
+    if (!channelId) {
+      respond(
+        false,
+        undefined,
+        errorShape(ErrorCodes.INVALID_REQUEST, "invalid channels.configure channel"),
+      );
+      return;
+    }
+    const writeSnapshotResult = await readConfigFileSnapshotForWrite();
+    const snapshotHash = resolveConfigSnapshotHash(writeSnapshotResult.snapshot);
+    const baseHash = resolveBaseHashParam(parsed);
+    if (writeSnapshotResult.snapshot.exists && snapshotHash && baseHash !== snapshotHash) {
+      respond(
+        false,
+        undefined,
+        errorShape(
+          ErrorCodes.INVALID_REQUEST,
+          "config changed since last load; re-run config.get and retry",
+        ),
+      );
+      return;
+    }
+    if (writeSnapshotResult.snapshot.exists && snapshotHash && !baseHash) {
+      respond(
+        false,
+        undefined,
+        errorShape(
+          ErrorCodes.INVALID_REQUEST,
+          "config base hash required; re-run config.get and retry",
+        ),
+      );
+      return;
+    }
+    const nextConfig = structuredClone(writeSnapshotResult.snapshot.config) as OpenClawConfig;
+    let configureResult: ReturnType<typeof applyChannelConfigure>;
+    try {
+      configureResult = applyChannelConfigure(nextConfig, {
+        channel: channelId,
+        action: parsed.action,
+        enabled: parsed.enabled,
+        appId: parsed.appId,
+        appSecret: parsed.appSecret,
+        disablePlugin: parsed.disablePlugin,
+      });
+    } catch (error) {
+      respond(false, undefined, errorShape(ErrorCodes.INVALID_REQUEST, formatForLog(error)));
+      return;
+    }
+    const validated = validateConfigObjectWithPlugins(nextConfig);
+    if (!validated.ok) {
+      respond(
+        false,
+        undefined,
+        errorShape(
+          ErrorCodes.INVALID_REQUEST,
+          `config invalid after channels.configure: ${formatValidationErrors(validated.issues)}`,
+        ),
+      );
+      return;
+    }
+    try {
+      const writeResult = await commitGatewayConfigWrite({
+        snapshot: writeSnapshotResult.snapshot,
+        writeOptions: writeSnapshotResult.writeOptions,
+        nextConfig: validated.config,
+        context,
+      });
+      const refreshedSnapshot = await readConfigFileSnapshot();
+      respond(
+        true,
+        {
+          ok: true,
+          channel: configureResult.channel,
+          action: configureResult.action,
+          changedPaths: configureResult.changedPaths,
+          hash: resolveConfigSnapshotHash(refreshedSnapshot),
+        },
+        undefined,
+      );
+      writeResult.queueFollowUp();
+    } catch (error) {
+      respond(false, undefined, errorShape(ErrorCodes.UNAVAILABLE, formatForLog(error)));
+    }
   },
   "channels.logout": async ({ params, respond, context }) => {
     const resolved = resolveChannelOperationParams({

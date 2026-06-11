@@ -92,6 +92,8 @@ import {
   ChannelsStartParamsSchema,
   ChannelsStopParamsSchema,
   ChannelsLogoutParamsSchema,
+  ChannelsConfigureParamsSchema,
+  ChannelsConfigureResultSchema,
   TalkEventSchema,
   TalkCatalogParamsSchema,
   TalkCatalogResultSchema,
@@ -450,6 +452,8 @@ export const ProtocolSchemas = {
   ChannelsStartParams: ChannelsStartParamsSchema,
   ChannelsStopParams: ChannelsStopParamsSchema,
   ChannelsLogoutParams: ChannelsLogoutParamsSchema,
+  ChannelsConfigureParams: ChannelsConfigureParamsSchema,
+  ChannelsConfigureResult: ChannelsConfigureResultSchema,
   WebLoginStartParams: WebLoginStartParamsSchema,
   WebLoginWaitParams: WebLoginWaitParamsSchema,
 

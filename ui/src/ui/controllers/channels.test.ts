@@ -1,7 +1,13 @@
 // Control UI tests cover channels behavior.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChannelsStatusSnapshot } from "../types.ts";
-import { loadChannels, waitWhatsAppLogin, type ChannelsState } from "./channels.ts";
+import {
+  loadChannels,
+  startWeixinLogin,
+  waitWeixinLogin,
+  waitWhatsAppLogin,
+  type ChannelsState,
+} from "./channels.ts";
 
 function createDeferred<T>() {
   let resolve: ((value: T) => void) | undefined;
@@ -41,6 +47,12 @@ function createState(): ChannelsState {
     whatsappLoginQrDataUrl: "data:image/png;base64,current-qr",
     whatsappLoginConnected: false,
     whatsappBusy: false,
+    weixinLoginMessage: null,
+    weixinLoginQrDataUrl: null,
+    weixinLoginQrLink: null,
+    weixinLoginConnected: null,
+    weixinLoginSessionKey: null,
+    weixinBusy: false,
   };
 }
 
@@ -78,6 +90,54 @@ describe("channels controller WhatsApp wait", () => {
     expect(state.whatsappLoginConnected).toBe(false);
     expect(state.whatsappLoginQrDataUrl).toBe("data:image/png;base64,next-qr");
     expect(state.whatsappBusy).toBe(false);
+  });
+});
+
+describe("channels controller Weixin login", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("targets the WeChat plugin and carries the login session key through wait", async () => {
+    const state = createState();
+    const request = requireClientRequest(state);
+    request.mockResolvedValueOnce({
+      message: "scan qr",
+      qrDataUrl: "https://liteapp.weixin.qq.com/qrcode/example",
+      sessionKey: "session-123",
+    });
+    request.mockResolvedValueOnce({
+      connected: true,
+      message: "connected",
+    });
+
+    await startWeixinLogin(state, false);
+
+    expect(state.weixinLoginQrDataUrl?.startsWith("data:image/png;base64,")).toBe(true);
+    expect(state.weixinLoginQrLink).toBe("https://liteapp.weixin.qq.com/qrcode/example");
+    expect(state.weixinLoginSessionKey).toBe("session-123");
+
+    await waitWeixinLogin(state);
+
+    expect(request).toHaveBeenNthCalledWith(1, "web.login.start", {
+      channel: "openclaw-weixin",
+      force: false,
+      timeoutMs: 30000,
+    });
+    expect(request).toHaveBeenNthCalledWith(
+      2,
+      "web.login.wait",
+      expect.objectContaining({
+        channel: "openclaw-weixin",
+        timeoutMs: 120000,
+        accountId: "session-123",
+        currentQrDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
+      }),
+    );
+    expect(state.weixinLoginConnected).toBe(true);
+    expect(state.weixinLoginQrDataUrl).toBeNull();
+    expect(state.weixinLoginQrLink).toBeNull();
+    expect(state.weixinLoginSessionKey).toBeNull();
   });
 });
 

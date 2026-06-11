@@ -7,12 +7,21 @@ export const TAB_GROUPS = [
   { label: "chat", tabs: ["chat"] },
   {
     label: "control",
-    tabs: ["overview", "activity", "workboard", "instances", "sessions", "usage", "cron"],
+    tabs: [
+      "overview",
+      "channels",
+      "activity",
+      "workboard",
+      "instances",
+      "sessions",
+      "usage",
+      "cron",
+    ],
   },
   { label: "agent", tabs: ["agents", "skills", "skillWorkshop", "nodes", "dreams"] },
   {
     label: "settings",
-    tabs: ["config"],
+    tabs: ["config", "modelSetup"],
   },
 ] as const;
 
@@ -37,19 +46,20 @@ export type Tab =
   | "mcp"
   | "infrastructure"
   | "aiAgents"
+  | "modelSetup"
   | "debug"
   | "logs"
   | "dreams";
 
 export const SETTINGS_TABS = [
   "config",
-  "channels",
   "communications",
   "appearance",
   "automation",
   "mcp",
   "infrastructure",
   "aiAgents",
+  "modelSetup",
   "debug",
   "logs",
 ] as const satisfies readonly Tab[];
@@ -75,6 +85,7 @@ const TAB_PATHS: Record<Tab, string> = {
   mcp: "/mcp",
   infrastructure: "/infrastructure",
   aiAgents: "/ai-agents",
+  modelSetup: "/model-setup",
   debug: "/debug",
   logs: "/logs",
   dreams: "/dreaming",
@@ -239,6 +250,8 @@ export function iconForTab(tab: Tab): IconName {
       return "globe";
     case "aiAgents":
       return "brain";
+    case "modelSetup":
+      return "spark";
     case "debug":
       return "bug";
     case "logs":

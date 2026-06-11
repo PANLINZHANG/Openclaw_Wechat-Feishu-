@@ -1,9 +1,19 @@
 // Control UI module implements app channels behavior.
 import { resolveControlUiAuthHeader } from "./control-ui-auth.ts";
 import {
+  clearFeishuCredentials,
+  removeChannelConfiguration,
+  saveFeishuCredentials,
+  setChannelEnabled,
+  type ChannelsManagementState,
+} from "./controllers/channels-management.ts";
+import {
   loadChannels,
   logoutWhatsApp,
+  resumeWeixinChannel,
+  startWeixinLogin,
   startWhatsAppLogin,
+  waitWeixinLogin,
   waitWhatsAppLogin,
   type ChannelsState,
 } from "./controllers/channels.ts";
@@ -14,13 +24,34 @@ import { createNostrProfileFormState } from "./views/channels.nostr-profile-form
 type NostrProfileFormState = ReturnType<typeof createNostrProfileFormState> | null;
 
 type ChannelsActionHost = ChannelsState &
-  ConfigState & {
+  ConfigState &
+  ChannelsManagementState & {
     hello?: { auth?: { deviceToken?: string | null } | null } | null;
     password?: string;
     settings: { token?: string };
     nostrProfileFormState: NostrProfileFormState;
     nostrProfileAccountId: string | null;
+    feishuAppIdDraft: string | null;
+    feishuAppSecretDraft: string | null;
   };
+
+const REDACTED_SECRET_MARKERS = new Set(["__OPENCLAW_REDACTED__", "***"]);
+
+function readFeishuConfigSection(host: ChannelsActionHost): Record<string, unknown> | null {
+  const channels = host.configForm?.channels;
+  if (!channels || typeof channels !== "object" || Array.isArray(channels)) {
+    return null;
+  }
+  const feishu = (channels as Record<string, unknown>).feishu;
+  if (!feishu || typeof feishu !== "object" || Array.isArray(feishu)) {
+    return null;
+  }
+  return feishu as Record<string, unknown>;
+}
+
+function isRedactedSecret(value: string): boolean {
+  return REDACTED_SECRET_MARKERS.has(value);
+}
 
 export async function handleWhatsAppStart(host: ChannelsActionHost, force: boolean) {
   await startWhatsAppLogin(host as ChannelsState, force);
@@ -34,6 +65,21 @@ export async function handleWhatsAppWait(host: ChannelsActionHost) {
 
 export async function handleWhatsAppLogout(host: ChannelsActionHost) {
   await logoutWhatsApp(host as ChannelsState);
+  await loadChannels(host as ChannelsState, true);
+}
+
+export async function handleWeixinStart(host: ChannelsActionHost, force: boolean) {
+  await startWeixinLogin(host as ChannelsState, force);
+  await loadChannels(host as ChannelsState, true);
+}
+
+export async function handleWeixinWait(host: ChannelsActionHost) {
+  await waitWeixinLogin(host as ChannelsState);
+  await loadChannels(host as ChannelsState, true);
+}
+
+export async function handleWeixinResume(host: ChannelsActionHost) {
+  await resumeWeixinChannel(host as ChannelsState);
   await loadChannels(host as ChannelsState, true);
 }
 
@@ -53,6 +99,65 @@ export async function handleChannelConfigSave(host: ChannelsActionHost) {
 export async function handleChannelConfigReload(host: ChannelsActionHost) {
   await loadConfig(host as ConfigState, { discardPendingChanges: true });
   await loadChannels(host as ChannelsState, true);
+}
+
+export async function handleChannelSetEnabled(
+  host: ChannelsActionHost,
+  channelId: string,
+  enabled: boolean,
+) {
+  await setChannelEnabled(host, channelId, enabled);
+}
+
+export async function handleChannelRemove(host: ChannelsActionHost, channelId: string) {
+  await removeChannelConfiguration(host, channelId);
+  if (channelId === "feishu") {
+    host.feishuAppIdDraft = null;
+    host.feishuAppSecretDraft = null;
+  }
+  if (channelId === "openclaw-weixin") {
+    host.weixinLoginMessage = null;
+    host.weixinLoginQrDataUrl = null;
+    host.weixinLoginQrLink = null;
+    host.weixinLoginConnected = null;
+    host.weixinLoginSessionKey = null;
+  }
+}
+
+export function handleFeishuAppIdChange(host: ChannelsActionHost, value: string) {
+  host.feishuAppIdDraft = value;
+}
+
+export function handleFeishuAppSecretChange(host: ChannelsActionHost, value: string) {
+  host.feishuAppSecretDraft = value;
+}
+
+export async function handleFeishuSaveCredentials(host: ChannelsActionHost) {
+  const section = readFeishuConfigSection(host);
+  const configuredAppId = typeof section?.appId === "string" ? section.appId : "";
+  const configuredSecret = typeof section?.appSecret === "string" ? section.appSecret : "";
+  const appId = (host.feishuAppIdDraft ?? configuredAppId).trim();
+  let appSecret = host.feishuAppSecretDraft?.trim() ?? "";
+  if (!appSecret && configuredSecret && !isRedactedSecret(configuredSecret)) {
+    appSecret = configuredSecret;
+  }
+  if (!appId || !appSecret) {
+    host.channelActionMessage = "App ID and App Secret are required.";
+    return;
+  }
+  const saved = await saveFeishuCredentials(host, appId, appSecret);
+  if (saved) {
+    host.feishuAppIdDraft = null;
+    host.feishuAppSecretDraft = null;
+  }
+}
+
+export async function handleFeishuClearCredentials(host: ChannelsActionHost) {
+  const cleared = await clearFeishuCredentials(host);
+  if (cleared) {
+    host.feishuAppIdDraft = null;
+    host.feishuAppSecretDraft = null;
+  }
 }
 
 function parseValidationErrors(details: unknown): Record<string, string> {

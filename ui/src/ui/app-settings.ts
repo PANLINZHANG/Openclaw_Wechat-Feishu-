@@ -50,6 +50,7 @@ import {
   loadModelAuthStatusState,
   type ModelAuthStatusState,
 } from "./controllers/model-auth-status.ts";
+import { hydrateModelSetupDraft } from "./controllers/model-setup.ts";
 import { loadNodes, type NodesState } from "./controllers/nodes.ts";
 import { loadPresence, type PresenceState } from "./controllers/presence.ts";
 import { loadSessions, type SessionsState } from "./controllers/sessions.ts";
@@ -433,6 +434,14 @@ export async function refreshActiveTab(host: SettingsHost, opts?: { chatStartup?
           const primaryRefresh = loadConfig(app);
           loadConfigSchemaAfterPrimary(host, app, primaryRefresh);
           await primaryRefresh;
+        }
+        break;
+      case "modelSetup":
+        {
+          const primaryRefresh = loadConfig(app);
+          await primaryRefresh;
+          hydrateModelSetupDraft(app, app.configForm ?? app.configFormOriginal);
+          app.modelSetupSuccess = null;
         }
         break;
       case "overview":

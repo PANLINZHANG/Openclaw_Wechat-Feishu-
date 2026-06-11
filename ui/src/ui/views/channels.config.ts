@@ -6,13 +6,15 @@ import { formatChannelExtraValue, resolveChannelConfigValue } from "./channel-co
 import type { ChannelsProps } from "./channels.types.ts";
 import { analyzeConfigSchema, renderNode, schemaType, type JsonSchema } from "./config-form.ts";
 
-type ChannelConfigFormProps = {
+export type ChannelConfigFormProps = {
   channelId: string;
   configValue: Record<string, unknown> | null;
   schema: unknown;
   uiHints: ConfigUiHints;
   disabled: boolean;
   onPatch: (path: Array<string | number>, value: unknown) => void;
+  /** When set, only render these top-level channel config keys. */
+  includeKeys?: readonly string[];
 };
 
 function resolveSchemaNode(
@@ -58,6 +60,34 @@ function resolveChannelValue(
   return resolveChannelConfigValue(config, channelId) ?? {};
 }
 
+function narrowSchemaProperties(
+  node: JsonSchema,
+  includeKeys: readonly string[],
+): JsonSchema | null {
+  if (schemaType(node) !== "object") {
+    return null;
+  }
+  const properties = node.properties ?? {};
+  const picked: Record<string, JsonSchema> = {};
+  for (const key of includeKeys) {
+    if (properties[key]) {
+      picked[key] = properties[key];
+    }
+  }
+  if (Object.keys(picked).length === 0) {
+    return null;
+  }
+  const includeSet = new Set(includeKeys);
+  const required = Array.isArray(node.required)
+    ? node.required.filter((key) => typeof key === "string" && includeSet.has(key))
+    : undefined;
+  return {
+    ...node,
+    properties: picked,
+    ...(required ? { required } : {}),
+  };
+}
+
 const EXTRA_CHANNEL_FIELDS = ["groupPolicy", "streamMode", "dmPolicy"] as const;
 
 function renderExtraChannelFields(value: Record<string, unknown>) {
@@ -90,7 +120,14 @@ export function renderChannelConfigForm(props: ChannelConfigFormProps) {
   if (!normalized) {
     return html` <div class="callout danger">Schema unavailable. Use Raw.</div> `;
   }
-  const node = resolveSchemaNode(normalized, ["channels", props.channelId]);
+  const baseNode = resolveSchemaNode(normalized, ["channels", props.channelId]);
+  if (!baseNode) {
+    return html` <div class="callout danger">Channel config schema unavailable.</div> `;
+  }
+  const node =
+    props.includeKeys && props.includeKeys.length > 0
+      ? narrowSchemaProperties(baseNode, props.includeKeys)
+      : baseNode;
   if (!node) {
     return html` <div class="callout danger">Channel config schema unavailable.</div> `;
   }
@@ -113,33 +150,47 @@ export function renderChannelConfigForm(props: ChannelConfigFormProps) {
   `;
 }
 
-export function renderChannelConfigSection(params: { channelId: string; props: ChannelsProps }) {
-  const { channelId, props } = params;
+export function renderChannelConfigActions(props: ChannelsProps) {
   const disabled = props.configSaving || props.configSchemaLoading;
+  return html`
+    <div class="row" style="margin-top: 12px;">
+      <button
+        class="btn primary"
+        ?disabled=${disabled || !props.configFormDirty}
+        @click=${() => props.onConfigSave()}
+      >
+        ${props.configSaving ? t("common.saving") : t("common.save")}
+      </button>
+      <button class="btn" ?disabled=${disabled} @click=${() => props.onConfigReload()}>
+        ${t("common.reload")}
+      </button>
+    </div>
+  `;
+}
+
+export function renderChannelConfigSection(params: {
+  channelId: string;
+  props: ChannelsProps;
+  renderForm?: (formProps: ChannelConfigFormProps) => ReturnType<typeof renderChannelConfigForm>;
+}) {
+  const { channelId, props, renderForm } = params;
+  const disabled = props.configSaving || props.configSchemaLoading;
+  const formProps: ChannelConfigFormProps = {
+    channelId,
+    configValue: props.configForm,
+    schema: props.configSchema,
+    uiHints: props.configUiHints,
+    disabled,
+    onPatch: props.onConfigPatch,
+  };
   return html`
     <div style="margin-top: 16px;">
       ${props.configSchemaLoading
         ? html` <div class="muted">Loading config schema…</div> `
-        : renderChannelConfigForm({
-            channelId,
-            configValue: props.configForm,
-            schema: props.configSchema,
-            uiHints: props.configUiHints,
-            disabled,
-            onPatch: props.onConfigPatch,
-          })}
-      <div class="row" style="margin-top: 12px;">
-        <button
-          class="btn primary"
-          ?disabled=${disabled || !props.configFormDirty}
-          @click=${() => props.onConfigSave()}
-        >
-          ${props.configSaving ? "Saving…" : "Save"}
-        </button>
-        <button class="btn" ?disabled=${disabled} @click=${() => props.onConfigReload()}>
-          ${t("common.reload")}
-        </button>
-      </div>
+        : renderForm
+          ? renderForm(formProps)
+          : renderChannelConfigForm(formProps)}
+      ${renderChannelConfigActions(props)}
     </div>
   `;
 }

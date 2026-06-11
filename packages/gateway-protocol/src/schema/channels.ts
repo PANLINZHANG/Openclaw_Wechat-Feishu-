@@ -805,6 +805,36 @@ export const ChannelsLogoutParamsSchema = Type.Object(
   { additionalProperties: false },
 );
 
+/** Applies a channel configuration mutation from Control UI. */
+export const ChannelsConfigureParamsSchema = Type.Object(
+  {
+    channel: NonEmptyString,
+    action: Type.Union([
+      Type.Literal("setEnabled"),
+      Type.Literal("remove"),
+      Type.Literal("setFeishuCredentials"),
+      Type.Literal("clearFeishuCredentials"),
+    ]),
+    baseHash: NonEmptyString,
+    enabled: Type.Optional(Type.Boolean()),
+    appId: Type.Optional(Type.String()),
+    appSecret: Type.Optional(Type.String()),
+    disablePlugin: Type.Optional(Type.Boolean()),
+  },
+  { additionalProperties: false },
+);
+
+export const ChannelsConfigureResultSchema = Type.Object(
+  {
+    ok: Type.Boolean(),
+    channel: NonEmptyString,
+    action: Type.String(),
+    changedPaths: Type.Array(Type.String()),
+    hash: Type.Optional(Type.String()),
+  },
+  { additionalProperties: false },
+);
+
 /** Stops one channel account runtime. */
 export const ChannelsStopParamsSchema = Type.Object(
   {
@@ -826,6 +856,7 @@ export const ChannelsStartParamsSchema = Type.Object(
 /** Starts browser/web login for a channel account. */
 export const WebLoginStartParamsSchema = Type.Object(
   {
+    channel: Type.Optional(NonEmptyString),
     force: Type.Optional(Type.Boolean()),
     timeoutMs: Type.Optional(Type.Integer({ minimum: 0 })),
     verbose: Type.Optional(Type.Boolean()),
@@ -842,6 +873,7 @@ const QrDataUrlSchema = Type.String({
 /** Waits for web login completion or the next QR code. */
 export const WebLoginWaitParamsSchema = Type.Object(
   {
+    channel: Type.Optional(NonEmptyString),
     timeoutMs: Type.Optional(Type.Integer({ minimum: 0 })),
     accountId: Type.Optional(Type.String()),
     currentQrDataUrl: Type.Optional(QrDataUrlSchema),

@@ -31,6 +31,7 @@ export const CORE_GATEWAY_METHOD_SPECS: readonly CoreGatewayMethodSpec[] = [
   { name: "doctor.memory.remHarness", scope: "operator.read" },
   { name: "logs.tail", scope: "operator.read" },
   { name: "channels.status", scope: "operator.read" },
+  { name: "channels.configure", scope: "operator.admin", controlPlaneWrite: true },
   { name: "channels.start", scope: "operator.admin" },
   { name: "channels.stop", scope: "operator.admin" },
   { name: "channels.logout", scope: "operator.admin" },

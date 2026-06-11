@@ -6,12 +6,21 @@ import type { ActivityEntry, ActivityStatus } from "./activity-model.ts";
 import {
   handleChannelConfigReload as handleChannelConfigReloadInternal,
   handleChannelConfigSave as handleChannelConfigSaveInternal,
+  handleChannelRemove as handleChannelRemoveInternal,
+  handleChannelSetEnabled as handleChannelSetEnabledInternal,
+  handleFeishuAppIdChange as handleFeishuAppIdChangeInternal,
+  handleFeishuAppSecretChange as handleFeishuAppSecretChangeInternal,
+  handleFeishuClearCredentials as handleFeishuClearCredentialsInternal,
+  handleFeishuSaveCredentials as handleFeishuSaveCredentialsInternal,
   handleNostrProfileCancel as handleNostrProfileCancelInternal,
   handleNostrProfileEdit as handleNostrProfileEditInternal,
   handleNostrProfileFieldChange as handleNostrProfileFieldChangeInternal,
   handleNostrProfileImport as handleNostrProfileImportInternal,
   handleNostrProfileSave as handleNostrProfileSaveInternal,
   handleNostrProfileToggleAdvanced as handleNostrProfileToggleAdvancedInternal,
+  handleWeixinResume as handleWeixinResumeInternal,
+  handleWeixinStart as handleWeixinStartInternal,
+  handleWeixinWait as handleWeixinWaitInternal,
   handleWhatsAppLogout as handleWhatsAppLogoutInternal,
   handleWhatsAppStart as handleWhatsAppStartInternal,
   handleWhatsAppWait as handleWhatsAppWaitInternal,
@@ -376,6 +385,9 @@ export class OpenClawApp extends LitElement {
   @state() configUiHints: ConfigUiHints = {};
   @state() configForm: Record<string, unknown> | null = null;
   @state() configFormOriginal: Record<string, unknown> | null = null;
+  @state() modelSetupEntries: import("./controllers/model-setup.ts").CustomModelEntry[] = [];
+  @state() modelSetupDefaultEntryId = "";
+  @state() modelSetupSuccess: string | null = null;
   @state() selectedAgentId: string | null = null;
   @state() dreamingStatusLoading = false;
   @state() dreamingStatusError: string | null = null;
@@ -434,6 +446,16 @@ export class OpenClawApp extends LitElement {
   @state() whatsappLoginQrDataUrl: string | null = null;
   @state() whatsappLoginConnected: boolean | null = null;
   @state() whatsappBusy = false;
+  @state() weixinLoginMessage: string | null = null;
+  @state() weixinLoginQrDataUrl: string | null = null;
+  @state() weixinLoginQrLink: string | null = null;
+  @state() weixinLoginConnected: boolean | null = null;
+  @state() weixinLoginSessionKey: string | null = null;
+  @state() weixinBusy = false;
+  @state() channelActionBusy = false;
+  @state() channelActionMessage: string | null = null;
+  @state() feishuAppIdDraft: string | null = null;
+  @state() feishuAppSecretDraft: string | null = null;
   @state() nostrProfileFormState: NostrProfileFormState | null = null;
   @state() nostrProfileAccountId: string | null = null;
 
@@ -1291,12 +1313,48 @@ export class OpenClawApp extends LitElement {
     await handleWhatsAppLogoutInternal(this);
   }
 
+  async handleWeixinStart(force: boolean) {
+    await handleWeixinStartInternal(this, force);
+  }
+
+  async handleWeixinWait() {
+    await handleWeixinWaitInternal(this);
+  }
+
+  async handleWeixinResume() {
+    await handleWeixinResumeInternal(this);
+  }
+
   async handleChannelConfigSave() {
     await handleChannelConfigSaveInternal(this);
   }
 
   async handleChannelConfigReload() {
     await handleChannelConfigReloadInternal(this);
+  }
+
+  async handleChannelSetEnabled(channelId: string, enabled: boolean) {
+    await handleChannelSetEnabledInternal(this, channelId, enabled);
+  }
+
+  async handleChannelRemove(channelId: string) {
+    await handleChannelRemoveInternal(this, channelId);
+  }
+
+  handleFeishuAppIdChange(value: string) {
+    handleFeishuAppIdChangeInternal(this, value);
+  }
+
+  handleFeishuAppSecretChange(value: string) {
+    handleFeishuAppSecretChangeInternal(this, value);
+  }
+
+  async handleFeishuSaveCredentials() {
+    await handleFeishuSaveCredentialsInternal(this);
+  }
+
+  async handleFeishuClearCredentials() {
+    await handleFeishuClearCredentialsInternal(this);
   }
 
   handleNostrProfileEdit(accountId: string, profile: NostrProfile | null) {

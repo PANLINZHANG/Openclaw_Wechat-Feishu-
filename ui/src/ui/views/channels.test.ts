@@ -2,12 +2,16 @@
 import { render } from "lit";
 import { describe, expect, it, vi } from "vitest";
 import type { WhatsAppStatus } from "../types.ts";
+import { renderFeishuGroupedConfigForm } from "./channels.feishu.config.ts";
+import { renderFeishuCard } from "./channels.feishu.ts";
 import {
   channelEnabled,
   resolveChannelConfigured,
   resolveChannelDisplayState,
 } from "./channels.shared.ts";
 import type { ChannelsProps } from "./channels.types.ts";
+import { WEIXIN_CHANNEL_ID } from "./channels.weixin.setup.ts";
+import { renderWeixinCard } from "./channels.weixin.ts";
 import { renderWhatsAppCard } from "./channels.whatsapp.ts";
 
 function createProps(snapshot: ChannelsProps["snapshot"]): ChannelsProps {
@@ -21,6 +25,11 @@ function createProps(snapshot: ChannelsProps["snapshot"]): ChannelsProps {
     whatsappQrDataUrl: null,
     whatsappConnected: null,
     whatsappBusy: false,
+    weixinMessage: null,
+    weixinQrDataUrl: null,
+    weixinQrLink: null,
+    weixinConnected: null,
+    weixinBusy: false,
     configSchema: null,
     configSchemaLoading: false,
     configForm: null,
@@ -33,6 +42,9 @@ function createProps(snapshot: ChannelsProps["snapshot"]): ChannelsProps {
     onWhatsAppStart: () => {},
     onWhatsAppWait: () => {},
     onWhatsAppLogout: () => {},
+    onWeixinStart: () => {},
+    onWeixinWait: () => {},
+    onWeixinResume: () => {},
     onConfigPatch: () => {},
     onConfigSave: () => {},
     onConfigReload: () => {},
@@ -42,6 +54,12 @@ function createProps(snapshot: ChannelsProps["snapshot"]): ChannelsProps {
     onNostrProfileSave: () => {},
     onNostrProfileImport: () => {},
     onNostrProfileToggleAdvanced: () => {},
+    onFeishuAppIdChange: () => {},
+    onFeishuAppSecretChange: () => {},
+    onFeishuSaveCredentials: () => {},
+    onFeishuClearCredentials: () => {},
+    onChannelSetEnabled: () => {},
+    onChannelRemove: () => {},
   };
 }
 
@@ -162,6 +180,138 @@ describe("channel display selectors", () => {
   });
 });
 
+describe("Feishu card", () => {
+  it("renders grouped config sections and hides webhook fields for websocket mode", () => {
+    const props = createProps({
+      ts: Date.now(),
+      channelOrder: ["feishu"],
+      channelLabels: { feishu: "Feishu" },
+      channels: {
+        feishu: {
+          configured: true,
+          running: true,
+          connected: true,
+        },
+      },
+      channelAccounts: {
+        feishu: [
+          {
+            accountId: "default",
+            configured: true,
+            running: true,
+            connected: true,
+            mode: "websocket",
+            probe: { ok: true, botName: "Molty" },
+          },
+        ],
+      },
+      channelDefaultAccountId: { feishu: "default" },
+    });
+    props.configForm = {
+      channels: {
+        feishu: {
+          connectionMode: "websocket",
+          appId: "cli_test",
+        },
+      },
+    };
+    props.configSchema = {
+      type: "object",
+      properties: {
+        channels: {
+          type: "object",
+          properties: {
+            feishu: {
+              type: "object",
+              properties: {
+                enabled: { type: "boolean" },
+                appId: { type: "string" },
+                appSecret: { type: "string" },
+                domain: { type: "string", enum: ["feishu", "lark"] },
+                connectionMode: { type: "string", enum: ["websocket", "webhook"] },
+                verificationToken: { type: "string" },
+                encryptKey: { type: "string" },
+                webhookPath: { type: "string" },
+                dmPolicy: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    const card = document.createElement("div");
+    render(
+      renderFeishuCard({
+        props,
+        feishu: props.snapshot?.channels.feishu as never,
+        feishuAccounts: props.snapshot?.channelAccounts.feishu ?? [],
+        accountCountLabel: null,
+      }),
+      card,
+    );
+
+    expect(card.textContent).toContain("Feishu/Lark");
+    expect(card.textContent).toContain("Molty");
+    expect(card.textContent).toContain("Credentials & connection");
+    expect(card.textContent).not.toContain("Webhook");
+
+    const grouped = document.createElement("div");
+    render(
+      renderFeishuGroupedConfigForm({
+        channelId: "feishu",
+        configValue: props.configForm,
+        schema: props.configSchema,
+        uiHints: {},
+        disabled: false,
+        onPatch: () => {},
+      }),
+      grouped,
+    );
+    expect(grouped.textContent).not.toContain("Webhook");
+  });
+
+  it("shows webhook config group when connection mode is webhook", () => {
+    const grouped = document.createElement("div");
+    render(
+      renderFeishuGroupedConfigForm({
+        channelId: "feishu",
+        configValue: {
+          channels: {
+            feishu: {
+              connectionMode: "webhook",
+            },
+          },
+        },
+        schema: {
+          type: "object",
+          properties: {
+            channels: {
+              type: "object",
+              properties: {
+                feishu: {
+                  type: "object",
+                  properties: {
+                    connectionMode: { type: "string" },
+                    verificationToken: { type: "string" },
+                    encryptKey: { type: "string" },
+                    webhookPath: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+        },
+        uiHints: {},
+        disabled: false,
+        onPatch: () => {},
+      }),
+      grouped,
+    );
+    expect(grouped.textContent).toContain("Webhook");
+  });
+});
+
 describe("WhatsApp card actions", () => {
   it("shows QR as the primary action before WhatsApp is linked", () => {
     const onWhatsAppStart = vi.fn();
@@ -200,5 +350,58 @@ describe("WhatsApp card actions", () => {
     });
 
     expect(labels).toEqual(["Save", "Reload", "Show QR", "Wait for scan", "Logout", "Refresh"]);
+  });
+});
+
+describe("Weixin card", () => {
+  it("renders QR login controls and management actions", () => {
+    const onWeixinStart = vi.fn();
+    const props = createProps({
+      ts: Date.now(),
+      channelOrder: [WEIXIN_CHANNEL_ID],
+      channelLabels: { [WEIXIN_CHANNEL_ID]: "WeChat" },
+      channels: {
+        [WEIXIN_CHANNEL_ID]: {
+          configured: true,
+          running: true,
+          connected: true,
+        },
+      },
+      channelAccounts: {
+        [WEIXIN_CHANNEL_ID]: [
+          {
+            accountId: "5fdbcaea823d-im-bot",
+            configured: true,
+            running: true,
+            connected: true,
+          },
+        ],
+      },
+      channelDefaultAccountId: { [WEIXIN_CHANNEL_ID]: "5fdbcaea823d-im-bot" },
+    });
+    props.weixinQrDataUrl = "data:image/png;base64,example";
+    props.weixinQrLink = "https://liteapp.weixin.qq.com/qrcode/example";
+    props.onWeixinStart = onWeixinStart;
+
+    const card = document.createElement("div");
+    render(
+      renderWeixinCard({
+        props,
+        weixinAccounts: props.snapshot?.channelAccounts?.[WEIXIN_CHANNEL_ID] ?? [],
+        accountCountLabel: null,
+      }),
+      card,
+    );
+
+    expect(card.textContent).toContain("WeChat");
+    expect(card.textContent).toContain("5fdbcaea823d-im-bot");
+    expect(card.textContent).toContain("Show QR");
+
+    const showQr = Array.from(card.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === "Show QR",
+    );
+    expect(showQr).toBeInstanceOf(HTMLButtonElement);
+    showQr!.click();
+    expect(onWeixinStart).toHaveBeenCalledWith(false);
   });
 });
